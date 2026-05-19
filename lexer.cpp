@@ -1,83 +1,165 @@
 #include "lexer.h"
+#include <cctype>
 
+Lexer::Lexer(const std::string& text)
+    : source(text), pos(0), line(1) {}
 
-std::vector<std::string> splitString(const std::string &libFile){
-    std::vector<std::string> words;
-    std::string word;
+char Lexer::peek() {
 
-    for (char c :libFile) {
+    if (pos >= source.size())
+        return '\0';
 
-        if (c != ' ' && c != '\n') {
-            word += c;
-        } 
-        else if (!word.empty()) {
-                words.push_back(word);
-                word.clear();
-            }   
-        }
-
-    if (!word.empty()) {
-        words.push_back(word);
-    }
-    return words;
+    return source[pos];
 }
 
+char Lexer::advance() {
 
-std::vector<Token> tokenize(const std::string& libFile) {
+    if (pos >= source.size())
+        return '\0';
+
+    return source[pos++];
+}
+
+void Lexer::skipWhitespace() {
+
+    while (true) {
+
+        char c = peek();
+
+        if (c == ' ' || c == '\t' || c == '\r') {
+            advance();
+        }
+        else if (c == '\n') {
+            line++;
+            advance();
+        }
+        else if (c == '/' &&
+                 pos + 1 < source.size() &&
+                 source[pos + 1] == '/') {
+
+            while (peek() != '\n' &&
+                   peek() != '\0') {
+
+                advance();
+            }
+        }
+        else {
+            break;
+        }
+    }
+}
+
+Token Lexer::identifier() {
+
+    std::string value;
+
+    while (isalnum(peek()) || peek() == '_') {
+        value += advance();
+    }
+
+    if (value == "module")
+        return {TokenType::MODULE, value, line};
+
+    if (value == "endmodule")
+        return {TokenType::ENDMODULE, value, line};
+
+    if (value == "input")
+        return {TokenType::INPUT, value, line};
+
+    if (value == "output")
+        return {TokenType::OUTPUT, value, line};
+
+    if (value == "inout")
+        return {TokenType::INOUT, value, line};
+
+    if (value == "wire")
+        return {TokenType::WIRE, value, line};
+
+    if (value == "reg")
+        return {TokenType::REG, value, line};
+
+    if (value == "assign")
+        return {TokenType::ASSIGN, value, line};
+
+    return {TokenType::IDENTIFIER, value, line};
+}
+
+Token Lexer::number() {
+
+    std::string value;
+
+    while (isdigit(peek())) {
+        value += advance();
+    }
+
+    return {TokenType::NUMBER, value, line};
+}
+
+Token Lexer::nextToken() {
+
+    skipWhitespace();
+
+    char c = peek();
+
+    if (c == '\0')
+        return {TokenType::END_OF_FILE, "", line};
+
+    if (isalpha(c) || c == '_')
+        return identifier();
+
+    if (isdigit(c))
+        return number();
+
+    advance();
+
+    switch(c) {
+
+        case '(':
+            return {TokenType::LPAREN, "(", line};
+
+        case ')':
+            return {TokenType::RPAREN, ")", line};
+
+        case '[':
+            return {TokenType::LBRACKET, "[", line};
+
+        case ']':
+            return {TokenType::RBRACKET, "]", line};
+
+        case ',':
+            return {TokenType::COMMA, ",", line};
+
+        case ';':
+            return {TokenType::SEMICOLON, ";", line};
+
+        case '.':
+            return {TokenType::DOT, ".", line};
+
+        case ':':
+            return {TokenType::COLON, ":", line};
+
+        default:
+            return {
+                TokenType::UNKNOWN,
+                std::string(1, c),
+                line
+            };
+    }
+}
+
+std::vector<Token> Lexer::tokenize() {
 
     std::vector<Token> tokens;
-    std::vector<std::string> words = splitString(libFile);
 
-    for (const auto& word : words) {
+    while (true) {
 
-        if (word == "(")
-            tokens.push_back({TokenType::Lparen, word});
+        Token token = nextToken();
 
-        else if (word == ")")
-            tokens.push_back({TokenType::Rparen, word});
+        tokens.push_back(token);
 
-        else if (word == "{")
-            tokens.push_back({TokenType::Lbrace, word});
-
-        else if (word == "}")
-            tokens.push_back({TokenType::Rbrace, word});
-
-        else if (word == ":")
-            tokens.push_back({TokenType::colon, word});
-
-        else if (word == ";")
-            tokens.push_back({TokenType::semicolon, word});
-
-        else if (word == ",")
-            tokens.push_back({TokenType::comma, word});
-
-        else if (isNumber(word))
-            tokens.push_back({TokenType::Number, word});
-
-        else
-            tokens.push_back({TokenType::Identifier, word});
+        if (token.type == TokenType::END_OF_FILE)
+            break;
     }
 
     return tokens;
-}
-
-bool isNumber(const std::string& s) {
-    
-    bool dotFound = false;
-
-    for (char c : s) {
-
-        if (c == '.') {
-
-            if (dotFound)
-                return false;
-
-            dotFound = true;
-        }
-        else if (!isdigit(c)) {
-            return false;
-        }
-    }
-
-    return  true;
 }

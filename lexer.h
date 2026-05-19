@@ -1,9 +1,31 @@
+#ifndef LEXER_H
+#define LEXER_H
+
 #include <vector>
 #include <string>
-#include "Token.cpp"
+#include "token.h"
 
-std::vector<std::string> splitString(const std::string &libFile);
+class Lexer {
+private:
+    std::string source;
+    size_t pos;
+    int line;
 
-std::vector<Token> tokenize(std::string &libFile);
+public:
+    Lexer(const std::string& text);
 
-bool isNumber(const std::string& s);
+    std::vector<Token> tokenize();
+
+private:
+    char peek();
+    char advance();
+
+    void skipWhitespace();
+
+    Token identifier();
+    Token number();
+
+    Token nextToken();
+};
+
+#endif
